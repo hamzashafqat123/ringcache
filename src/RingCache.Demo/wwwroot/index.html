@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RingCache - a cache spread over several processes</title>
+  <link rel="icon" href="data:,">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=Inter+Tight:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --cream: #f1eee8; --paper: #f9f7f3; --ink: #0b0b0b; --muted: #5d5a55; --line: #dad4ca; --teal: #0e4f4a; --coral: #ff6f5e; --red: #b23222;
+      --n1: #0e4f4a; --n2: #6fa8a0; --n3: #c9973a; --n4: #7b5a86; --n5: #4f7396;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--cream); color: var(--ink); font: 15px/1.5 "Inter Tight", system-ui, sans-serif; }
+    main { max-width: 1180px; margin: 0 auto; padding: 32px 24px 56px; }
+    h1, h2 { font-family: "Instrument Serif", Georgia, serif; font-weight: 400; margin: 0; line-height: 1.1; }
+    h1 { font-size: 54px; }
+    h2 { font-size: 27px; }
+    header p { margin: 6px 0 24px; color: var(--muted); max-width: 900px; }
+    .layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 44px; align-items: start; }
+    section + section { margin-top: 26px; padding-top: 24px; border-top: 1px solid var(--line); }
+    svg { width: 100%; height: auto; display: block; }
+    .legend { color: var(--muted); font-size: 13.5px; margin: 10px 0 0; text-align: center; }
+    .legend b { color: var(--coral); font-weight: 600; }
+    .head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 10px; }
+    table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+    th { text-align: right; font-weight: 500; color: var(--muted); font-size: 13px; padding: 4px 6px; }
+    td { text-align: right; border-top: 1px solid var(--line); padding: 7px 6px; }
+    th:first-child, td:first-child { text-align: left; padding-left: 0; }
+    td:last-child { padding-right: 0; white-space: nowrap; }
+    .swatch { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 8px; vertical-align: -1px; }
+    .down { color: var(--red); }
+    button { font: 500 14px "Inter Tight", system-ui, sans-serif; border-radius: 5px; padding: 8px 14px; border: 1px solid var(--teal); background: var(--teal); color: #fff; cursor: pointer; }
+    button.quiet { background: none; border: 0; color: var(--teal); padding: 4px 6px; text-decoration: underline; text-underline-offset: 3px; }
+    button:disabled { opacity: .45; cursor: default; }
+    button:focus-visible { outline: 2px solid var(--coral); outline-offset: 2px; }
+    .bar { display: grid; grid-template-columns: 104px 1fr 150px; gap: 12px; align-items: center; margin-top: 9px; }
+    .track { height: 20px; background: #e4dfd5; border-radius: 3px; overflow: hidden; }
+    .fill { height: 100%; background: var(--teal); transition: width .5s; }
+    .fill.bad { background: var(--coral); }
+    .num { font-variant-numeric: tabular-nums; }
+    .note { color: var(--muted); font-size: 13.5px; margin: 10px 0 0; }
+    .result { display: flex; gap: 34px; margin-top: 4px; }
+    .big { font: 44px/1 "Instrument Serif", Georgia, serif; }
+    .result span { color: var(--muted); font-size: 13.5px; }
+    #error { color: var(--red); min-height: 22px; margin: 0; }
+    @media (max-width: 860px) { .layout { grid-template-columns: 1fr; } h1 { font-size: 44px; } .bar { grid-template-columns: 90px 1fr; } .bar .num { grid-column: 2; } }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>RingCache</h1>
+    <p>Each node below is a separate process. Every key has one owner, which reads the slow source once and answers the others.</p>
+  </header>
+  <div class="layout">
+    <div>
+      <svg id="ring" viewBox="0 0 520 520" role="img" aria-label="The hash ring, coloured by owner"></svg>
+      <p class="legend" id="legend"></p>
+    </div>
+    <div>
+      <section>
+        <div class="head"><h2>Nodes</h2><button id="add">Add a node</button></div>
+        <table>
+          <thead><tr><th>Node</th><th>Share of ring</th><th>Cached</th><th>Loads</th><th></th></tr></thead>
+          <tbody id="nodes"></tbody>
+        </table>
+      </section>
+      <section>
+        <h2 id="change-title">Keys that move</h2>
+        <div id="change"><p class="note">Add or remove a node to see how many of 10,000 keys change owner.</p></div>
+      </section>
+      <section>
+        <div class="head"><h2>Stampede</h2><button id="stampede">Send 1,000 requests at once</button></div>
+        <div id="stampede-result"><p class="note">All for one key that is in no cache, spread over all running nodes. The source takes 400 ms.</p></div>
+      </section>
+      <p id="error" role="alert"></p>
+    </div>
+  </div>
+</main>
+<script>
+  const $ = id => document.getElementById(id);
+  const colour = id => `var(--n${id.slice(5)})`;
+  const percent = x => (x * 100).toFixed(1) + '%';
+  const count = n => n.toLocaleString('en');
+  const point = (at, r) => [260 + r * Math.sin(at * 2 * Math.PI), 260 - r * Math.cos(at * 2 * Math.PI)].map(v => v.toFixed(2)).join(' ');
+  let busy = false, drawn = -1, latest = 0;
+
+  function arc(a, r, width, stroke, title) {
+    const large = a.to - a.from > .5 ? 1 : 0;
+    return `<path d="M${point(a.from, r)}A${r} ${r} 0 ${large} 1 ${point(a.to, r)}" fill="none" stroke="${stroke}" stroke-width="${width}">${title ? `<title>${title}</title>` : ''}</path>`;
+  }
+
+  function drawRing(s) {
+    if (s.version === drawn) return;
+    drawn = s.version;
+    const halves = a => a.to - a.from > .99 ? [{ ...a, to: .5 }, { ...a, from: .5 }] : [a];
+    let svg = s.arcs.flatMap(halves).map(a => arc(a, 206, 40, colour(a.node), a.node)).join('');
+    svg += s.arcs.flatMap(halves).filter(a => a.moved).map(a => arc(a, 238, 9, 'var(--coral)', `moved to ${a.node}`)).join('');
+    for (const k of s.keys) {
+      const [x, y] = point(k.at, 168).split(' ');
+      svg += `<circle cx="${x}" cy="${y}" r="${k.moved ? 5.5 : 4.5}" fill="${colour(k.node)}" ${k.moved ? 'stroke="var(--coral)" stroke-width="2.5"' : ''}><title>${k.key} on ${k.node}</title></circle>`;
+    }
+    const c = s.lastChange;
+    svg += `<text x="260" y="262" text-anchor="middle" font-family="Instrument Serif, Georgia, serif" font-size="54">${c ? percent(c.ring.keys / c.sampleKeys) : s.nodes.length + ' nodes'}</text>`;
+    svg += `<text x="260" y="290" text-anchor="middle" font-size="15" fill="var(--muted)">${c ? 'of keys moved' : '256 points each'}</text>`;
+    $('ring').innerHTML = svg;
+    $('legend').innerHTML = c ? 'Dots are 60 sample keys. <b>Coral</b> marks what changed owner.' : 'Dots are 60 sample keys. Each has the colour of its owner.';
+  }
+
+  function bar(name, moved, c, bad) {
+    return `<div class="bar"><span>${name}</span><div class="track"><div class="fill ${bad ? 'bad' : ''}" style="width:${100 * moved.keys / c.sampleKeys}%"></div></div>
+      <span class="num">${count(moved.keys)} of ${count(c.sampleKeys)}</span></div>`;
+  }
+
+  function draw(s) {
+    drawRing(s);
+    $('nodes').innerHTML = s.nodes.map(n => `<tr>
+      <td><span class="swatch" style="background:${colour(n.id)}"></span>${n.id}${n.alive ? '' : ' <span class="down">crashed</span>'}</td>
+      <td>${percent(n.share)}</td>
+      <td>${n.stats ? n.stats.main.entries + n.stats.hot.entries : '-'}</td>
+      <td>${n.stats ? n.stats.sourceLoads : '-'}</td>
+      <td>${n.alive ? `<button class="quiet" data-crash="${n.id}">Crash</button>` : ''}<button class="quiet" data-remove="${n.id}">Remove</button></td></tr>`).join('');
+    const c = s.lastChange;
+    if (c) {
+      $('change-title').textContent = c.text;
+      const elsewhere = c.modulo.unrelated;
+      $('change').innerHTML = bar('Ring', c.ring, c) + bar('hash % N', c.modulo, c, true) +
+        `<p class="note">On the ring, ${c.ring.unrelated === 0 ? 'no key' : count(c.ring.unrelated) + ' keys'} moved between the other nodes. With hash % N, ${count(elsewhere)} did.</p>`;
+    }
+    const p = s.lastStampede;
+    if (p) {
+      const why = p.ownerAlive
+        ? `${p.owner} owns the key. It loaded it once and answered the others.`
+        : `${p.owner} owns the key but has crashed, so each running node loaded it at most once.`;
+      $('stampede-result').innerHTML = `<div class="result">
+        <div><div class="big">${count(p.result.succeeded)}</div><span>${p.result.succeeded === p.result.requests ? 'requests answered' : `answered of ${count(p.result.requests)}; the others got an error`}</span></div>
+        <div><div class="big">${p.loads}</div><span>${p.loads === 1 ? 'load' : 'loads'} from the source</span></div>
+        <div><div class="big">${count(Math.round(p.result.milliseconds))} ms</div><span>until the last answer</span></div></div>
+        <p class="note">${why}</p>`;
+    }
+    for (const b of document.querySelectorAll('button')) b.disabled = busy;
+    $('add').disabled = busy || s.nodes.length >= s.maxNodes;
+  }
+
+  async function refresh() {
+    const ticket = ++latest;
+    try {
+      const state = await (await fetch('/api/state')).json();
+      if (ticket === latest) draw(state);
+    } catch { if (!busy) $('error').textContent = 'The demo server is not answering.'; }
+  }
+
+  async function act(method, path) {
+    if (busy) return;
+    busy = true;
+    $('error').textContent = '';
+    for (const b of document.querySelectorAll('button')) b.disabled = true;
+    try {
+      const response = await fetch(path, { method });
+      if (!response.ok) $('error').textContent = (await response.json()).detail ?? 'That did not work.';
+    } catch { $('error').textContent = 'The demo server is not answering.'; }
+    busy = false;
+    await refresh();
+  }
+
+  document.addEventListener('click', e => {
+    const { crash, remove } = e.target.dataset;
+    if (crash) act('POST', `/api/nodes/${crash}/crash`);
+    if (remove) act('DELETE', `/api/nodes/${remove}`);
+  });
+  $('add').onclick = () => act('POST', '/api/nodes');
+  $('stampede').onclick = () => act('POST', '/api/stampede');
+  refresh();
+  setInterval(() => { if (!busy) refresh(); }, 2000);
+</script>
+</body>
+</html>

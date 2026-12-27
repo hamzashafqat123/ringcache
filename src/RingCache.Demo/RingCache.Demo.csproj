@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <ItemGroup>
+    <ProjectReference Include="..\RingCache.Core\RingCache.Core.csproj" />
+    <ProjectReference Include="..\RingCache.Source\RingCache.Source.csproj" />
+    <!-- Its request and reply types are used here. The nodes themselves run as separate processes. -->
+    <ProjectReference Include="..\RingCache.Node\RingCache.Node.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="wwwroot\index.html" LogicalName="index.html" />
+  </ItemGroup>
+
+</Project>

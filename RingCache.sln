@@ -1,0 +1,64 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{3D808AF4-3535-41C5-9379-AB82D8CB678F}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "RingCache.Core", "src\RingCache.Core\RingCache.Core.csproj", "{4BB55EA9-8528-452A-982B-1222B01D802F}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "RingCache.Demo", "src\RingCache.Demo\RingCache.Demo.csproj", "{826239F1-0B07-424A-A534-C5D693C61E65}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "RingCache.Node", "src\RingCache.Node\RingCache.Node.csproj", "{449D3A68-7510-455A-BB10-D0D083071573}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "RingCache.Source", "src\RingCache.Source\RingCache.Source.csproj", "{B7C4873F-1592-45EC-BA3A-311E7DF2DE26}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{4AE601B2-4210-4FA2-9AC4-B050E9782A14}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "RingCache.ClusterTests", "tests\RingCache.ClusterTests\RingCache.ClusterTests.csproj", "{1C2A1126-AFCD-45C7-A145-982D6CE5898A}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "RingCache.Tests", "tests\RingCache.Tests\RingCache.Tests.csproj", "{14ACB8A2-71DE-44B8-8431-B93C50918170}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{4BB55EA9-8528-452A-982B-1222B01D802F}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{4BB55EA9-8528-452A-982B-1222B01D802F}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{4BB55EA9-8528-452A-982B-1222B01D802F}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{4BB55EA9-8528-452A-982B-1222B01D802F}.Release|Any CPU.Build.0 = Release|Any CPU
+		{826239F1-0B07-424A-A534-C5D693C61E65}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{826239F1-0B07-424A-A534-C5D693C61E65}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{826239F1-0B07-424A-A534-C5D693C61E65}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{826239F1-0B07-424A-A534-C5D693C61E65}.Release|Any CPU.Build.0 = Release|Any CPU
+		{449D3A68-7510-455A-BB10-D0D083071573}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{449D3A68-7510-455A-BB10-D0D083071573}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{449D3A68-7510-455A-BB10-D0D083071573}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{449D3A68-7510-455A-BB10-D0D083071573}.Release|Any CPU.Build.0 = Release|Any CPU
+		{B7C4873F-1592-45EC-BA3A-311E7DF2DE26}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{B7C4873F-1592-45EC-BA3A-311E7DF2DE26}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{B7C4873F-1592-45EC-BA3A-311E7DF2DE26}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{B7C4873F-1592-45EC-BA3A-311E7DF2DE26}.Release|Any CPU.Build.0 = Release|Any CPU
+		{1C2A1126-AFCD-45C7-A145-982D6CE5898A}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{1C2A1126-AFCD-45C7-A145-982D6CE5898A}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{1C2A1126-AFCD-45C7-A145-982D6CE5898A}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{1C2A1126-AFCD-45C7-A145-982D6CE5898A}.Release|Any CPU.Build.0 = Release|Any CPU
+		{14ACB8A2-71DE-44B8-8431-B93C50918170}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{14ACB8A2-71DE-44B8-8431-B93C50918170}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{14ACB8A2-71DE-44B8-8431-B93C50918170}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{14ACB8A2-71DE-44B8-8431-B93C50918170}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{4BB55EA9-8528-452A-982B-1222B01D802F} = {3D808AF4-3535-41C5-9379-AB82D8CB678F}
+		{826239F1-0B07-424A-A534-C5D693C61E65} = {3D808AF4-3535-41C5-9379-AB82D8CB678F}
+		{449D3A68-7510-455A-BB10-D0D083071573} = {3D808AF4-3535-41C5-9379-AB82D8CB678F}
+		{B7C4873F-1592-45EC-BA3A-311E7DF2DE26} = {3D808AF4-3535-41C5-9379-AB82D8CB678F}
+		{1C2A1126-AFCD-45C7-A145-982D6CE5898A} = {4AE601B2-4210-4FA2-9AC4-B050E9782A14}
+		{14ACB8A2-71DE-44B8-8431-B93C50918170} = {4AE601B2-4210-4FA2-9AC4-B050E9782A14}
+	EndGlobalSection
+EndGlobal

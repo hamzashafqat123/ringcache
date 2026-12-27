@@ -1,0 +1,69 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+      - name: Restore
+        run: dotnet restore RingCache.sln
+      - name: Lint (dotnet format)
+        run: dotnet format RingCache.sln --verify-no-changes --no-restore
+      - name: Build
+        run: dotnet build RingCache.sln -c Release --no-restore
+      - name: Ring, cache and staleness tests
+        run: dotnet test tests/RingCache.Tests -c Release --no-build
+      - name: Real processes, thousands of parallel requests
+        run: dotnet test tests/RingCache.ClusterTests -c Release --no-build
+      - name: Stampede tests, five more times
+        run: for i in $(seq 5); do dotnet test tests/RingCache.ClusterTests -c Release --no-build --filter StampedeTests || exit 1; done
+
+  docker:
+    runs-on: ubuntu-latest
+    needs: test
+    timeout-minutes: 15
+    env:
+      # A runner that stalls must not look like a dead node.
+      RINGCACHE_TTL: "00:10:00"
+      RINGCACHE_LOAD_TIMEOUT: "00:01:00"
+      RINGCACHE_PEER_TIMEOUT: "00:02:00"
+      RINGCACHE_CONNECT_TIMEOUT: "00:00:10"
+      RINGCACHE_SOURCE_DELAY_MS: "1000"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start the source and three nodes
+        run: docker compose up --build --detach --wait --wait-timeout 240
+      - name: 300 requests over three containers cause one load
+        run: |
+          seq 300 | xargs -P 60 -I{} bash -c 'curl -fsS -o /dev/null http://127.0.0.1:$((8218 + {} % 3 * 10))/cache/stampede'
+          curl -fsS http://127.0.0.1:8208/stats/stampede | tee /dev/stderr | jq -e '.loads == 1'
+      - name: An invalidation reaches all three
+        run: |
+          curl -fsS -X PUT --data new http://127.0.0.1:8208/source/stampede
+          curl -fsS -X DELETE http://127.0.0.1:8228/cache/stampede
+          for port in 8218 8228 8238; do test "$(curl -fsS http://127.0.0.1:$port/cache/stampede)" = new; done
+      - name: Keys of a killed node are still answered
+        run: |
+          for i in $(seq 100); do
+            owner=$(curl -fsS -o /dev/null -D - http://127.0.0.1:8228/cache/probe-$i | tr -d '\r' | awk 'tolower($1) == "x-ringcache-owner:" {print $2}')
+            if [ "$owner" = node-1 ]; then key=probe-$i; break; fi
+          done
+          test -n "$key"
+          docker compose kill node-1
+          # node-3 has not seen this key, and its owner is gone.
+          curl -fsS -D - "http://127.0.0.1:8238/cache/$key" | tr -d '\r' | tee /dev/stderr | grep -i '^x-ringcache-via: fallback'
+      - name: Logs
+        if: always()
+        run: docker compose logs --tail 40

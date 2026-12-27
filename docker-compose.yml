@@ -1,0 +1,58 @@
+# The slow source and three cache nodes, each in its own container. Try: docker compose kill node-1
+x-node: &node
+  build:
+    context: .
+    target: node
+  image: ringcache-node
+  restart: "no"
+  depends_on:
+    source:
+      condition: service_healthy
+  healthcheck: &health
+    # The runtime image has no curl. Bash can open the connection itself.
+    test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /health HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q '200 OK' <&3"]
+    interval: 3s
+    timeout: 5s
+    retries: 30
+
+x-settings: &settings
+  Node__ListenUrl: http://0.0.0.0:8080
+  Node__SourceUrl: http://source:8080/source/
+  Node__Members: node-1=http://node-1:8080,node-2=http://node-2:8080,node-3=http://node-3:8080
+  Node__ConnectTimeout: "${RINGCACHE_CONNECT_TIMEOUT:-00:00:01}"
+  Cache__Ttl: "${RINGCACHE_TTL:-00:01:00}"
+  Cache__LoadTimeout: "${RINGCACHE_LOAD_TIMEOUT:-00:00:03}"
+  Cache__PeerTimeout: "${RINGCACHE_PEER_TIMEOUT:-00:00:05}"
+
+services:
+  source:
+    build:
+      context: .
+      target: source
+    image: ringcache-source
+    environment:
+      ASPNETCORE_HTTP_PORTS: "8080"
+      DelayMs: "${RINGCACHE_SOURCE_DELAY_MS:-300}"
+    ports: ["127.0.0.1:8208:8080"]
+    healthcheck: *health
+
+  node-1:
+    <<: *node
+    environment:
+      <<: *settings
+      Node__Id: node-1
+    ports: ["127.0.0.1:8218:8080"]
+
+  node-2:
+    <<: *node
+    environment:
+      <<: *settings
+      Node__Id: node-2
+    ports: ["127.0.0.1:8228:8080"]
+
+  node-3:
+    <<: *node
+    environment:
+      <<: *settings
+      Node__Id: node-3
+    ports: ["127.0.0.1:8238:8080"]
